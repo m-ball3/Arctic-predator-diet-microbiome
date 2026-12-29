@@ -8,10 +8,12 @@
 
 # Sets up environment
 library(phyloseq)
+library(tidyverse)
 
+getwd()
 # loads in phyloseq objects
-load("ubiome.ps-major.Rdata")
-load("ubiome.ps.Rdata")
+load("./Scripts/ubiome/rdata/ubiome.ps-major.Rdata")
+load("./Scripts/ubiome/rdata/ubiome.ps.Rdata")
 
 
 ## Adds a new column to the ps tax tables
@@ -37,7 +39,7 @@ samdf.beluga <- samdf %>%
 ps.beluga <- subset_samples(ps.raw, Predator == "beluga whale")
 
 ## MERGE TO SPECIES HERE (TAX GLOM)
-ps.beluga = tax_glom(ps.beluga, "Family", NArm = FALSE)
+ps.beluga = tax_glom(ps.beluga, "Genus", NArm = FALSE)
 
 # transforms to proportional abundance
 ps.beluga.prop <- transform_sample_counts(ps.beluga, function(x) {
@@ -46,18 +48,21 @@ ps.beluga.prop <- transform_sample_counts(ps.beluga, function(x) {
   return(x_rel)
 })
 
-# Plots with WADE IDs - MAJOR
-beluga.prop.plot <- plot_bar(ps.beluga.prop, fill="Phylum")+
+# Plots with WADE IDs - ALL
+beluga.prop.plot <- plot_bar(ps.beluga.prop, fill="Genus")+
   theme_minimal() +
-  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5))
+  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5), 
+        legend.position = "bottom")
 beluga.prop.plot
+
+ggsave("Deliverables/ubiome/belugas/ubiome-beluga-rawgenus.png", plot = beluga.prop.plot, width = 30, height = 8, units = "in", dpi = 300)
 
 # MAJOR--------------------------------------------------------------------------------------
 # Filters for only beluga samples
 ps.beluga.major <- subset_samples(ps.major, Predator == "beluga whale")
 
 ## MERGE TO SPECIES HERE (TAX GLOM)
-ps.belugamajor = tax_glom(ps.beluga.major, "Family", NArm = FALSE)
+ps.belugamajor = tax_glom(ps.beluga.major, "Genus", NArm = FALSE)
 
 
 # transforms to proportional abundance
@@ -68,15 +73,14 @@ ps.beluga.major.prop <- transform_sample_counts(ps.beluga.major, function(x) {
 })
 
 # Plots with WADE IDs - MAJOR
-beluga.prop.plot.major <- plot_bar(ps.beluga.major.prop, fill="Phylum")+
+beluga.prop.plot.major <- plot_bar(ps.beluga.major.prop, fill="Genus")+
   theme_minimal() +
-  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5))
+  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5), 
+        legend.position = "bottom")
 beluga.prop.plot.major
 
 #saves plots 
-ggsave("Deliverables/ubiome/ubiome-beluga-majorphylum.png", plot = beluga.prop.plot.major, width = 30, height = 8, units = "in", dpi = 300)
-ggsave("Deliverables/ubiome/ubiome-beluga-allphylum.png", plot = beluga.prop.plot, width = 30, height = 8, units = "in", dpi = 300)
-
+ggsave("Deliverables/ubiome/belugas/ubiome-beluga-majorgenus.png", plot = beluga.prop.plot.major, width = 15, height =20, units = "in", dpi = 300)
 
 # ------------------------------------------------------------------
 # TABLES
@@ -84,7 +88,7 @@ ggsave("Deliverables/ubiome/ubiome-beluga-allphylum.png", plot = beluga.prop.plo
 
 # CREATES ABSOLUTE SAMPLES X SPECIES TABLE 
 otu.abs <- as.data.frame(otu_table(ps.beluga.major))
-colnames(otu.abs) <- as.data.frame(tax_table(ps.beluga.major))$Family
+colnames(otu.abs) <- as.data.frame(tax_table(ps.beluga.major))$Genus
 
 # Checks for differences = WADE-003-178
 setdiff(rownames(samdf.beluga), rownames(otu.abs))
@@ -98,7 +102,7 @@ otu.abs <- otu.abs[, c(ncol(otu.abs), 1:(ncol(otu.abs)-1))]
 
 # CREATES RELATIVE SAMPLES X SPECIES TABLE
 otu.prop <- as.data.frame(otu_table(ps.beluga.major.prop))
-colnames(otu.prop) <- as.data.frame(tax_table(ps.beluga.major.prop))$Family
+colnames(otu.prop) <- as.data.frame(tax_table(ps.beluga.major.prop))$Genus
 
 ## Adds ADFG Sample ID as a column (do NOT set as row names if not unique)
 otu.prop$Specimen.ID <- samdf.beluga$Specimen.ID
@@ -114,6 +118,6 @@ is.num <- sapply(otu.prop, is.numeric)
 otu.prop[is.num] <- lapply(otu.prop[is.num], round, 3)
 
 # Writes to CSV
-write.csv(otu.abs, "./Deliverables/ubiome/ubiome_absolute_speciesxsamples-BELUGAMAJOR.csv", row.names = TRUE)
-write.csv(otu.prop, "./Deliverables/ubiome/ubiome_relative_speciesxsamples-BELUGAMAJOR.csv", row.names = TRUE)
+write.csv(otu.abs, "./Deliverables/ubiome/belugas/ubiome_absolute_speciesxsamples-BELUGAMAJOR.csv", row.names = TRUE)
+write.csv(otu.prop, "./Deliverables/ubiome/belugas/ubiome_relative_speciesxsamples-BELUGAMAJOR.csv", row.names = TRUE)
 

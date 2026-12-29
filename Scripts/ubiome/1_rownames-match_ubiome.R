@@ -19,14 +19,14 @@ library(phyloseq)
 getwd()
 
 # Loads dada2 output
-load("./DADA2/DADA2 Outputs/WADE003-arcticpred_dada2_QAQC_ubiome_output_newsilva.Rdata")
+load("./DADA2/DADA2 Outputs/WADE003-arcticpred_dada2_QAQC_ubiome_output-batched.Rdata")
 track_df<- as.data.frame(track)
 
 
 mean(track_df$nonchim)
 range(track_df$nonchim)
 
-write.csv(track_df, "./Deliverables/ubiome/ubiome-track.csv", row.names = TRUE)
+write.csv(track_df, "./Deliverables/ubiome/ubiome-track-batched.csv", row.names = TRUE)
 
 # Gets sample metadata
 labdf <- read.csv("metadata/ADFG_dDNA_labwork_metadata.csv")%>%
@@ -60,6 +60,8 @@ samdf <- samdf[!is.na(samdf$LabID), ] #need to add in mocks, negs, and replicate
 ## Specifies the IDs for mocks and negs
 negs_mocks_ids <- c("mock1-782D",
                     "mock2-783D",
+                    "Mock2_S104",
+                    "Mock1_S103",
                     "neg1",
                     "neg2",
                     "neg2-2")
@@ -67,14 +69,11 @@ negs_mocks_ids <- c("mock1-782D",
 # Adds them to samdf
 samdf <- samdf %>%
   dplyr::mutate(Shipment = as.integer(Shipment)) %>%
-  dplyr::bind_rows(
-    labdf %>%
+  dplyr::bind_rows(labdf %>%
       dplyr::filter(LabID %in% negs_mocks_ids) %>%
       dplyr::transmute(
         LabID,
-        Shipment = NA_integer_
-      )
-  )
+        Shipment = NA_integer_))
 
 # DEALING WITH JULIAN DAY
 
@@ -90,8 +89,7 @@ samdf <- samdf %>%
     Month %in% c("DEC", "JAN", "FEB") ~ "Winter",
     Month %in% c("MAR", "APR", "MAY") ~ "Spring",
     Month %in% c("JUN", "JUL", "AUG") ~ "Summer",
-    Month %in% c("SEP", "OCT", "NOV") ~ "Autumn"
-  ))
+    Month %in% c("SEP", "OCT", "NOV") ~ "Autumn"))
 
 # adds row specifying DB
 samdf <- samdf %>%
@@ -100,9 +98,7 @@ samdf <- samdf %>%
       Location == "Cook Inlet" ~ "Cook Inlet",
       Location %in% c("Hooper Bay", "Scammon Bay") ~ "South Bering",
       Predator == "beluga whale" & Location == "Nome" ~ "South Bering",
-      TRUE ~ "Arctic"
-    )
-  )
+      TRUE ~ "Arctic"))
 
 # Sets row names to LabID
 rownames(samdf) <- samdf$LabID
@@ -137,9 +133,9 @@ setdiff(rownames(seqtab.nochim), rownames(samdf))
 # Creates master phyloseq object
 ps.raw <- phyloseq(otu_table(seqtab.nochim, taxa_are_rows=FALSE), 
                    sample_data(samdf), 
-                   tax_table(taxam))
+                   tax_table(taxa))
 
 
 ### Save data
-save(samdf, seqtab.nochim, taxam, track, out, freq.nochim, ps.raw, file = "./Scripts/ubiome/rdata/rownames-match_ubiome.RData")
+save(samdf, seqtab.nochim, taxa, track, freq.nochim, ps.raw, file = "./Scripts/ubiome/rdata/rownames-match_ubiome-batched.RData")
 

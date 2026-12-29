@@ -83,6 +83,16 @@ asv_mat_age <- asv_mat %>%
   dplyr::filter(LabID %in% metadata_age$LabID) %>%
   column_to_rownames(var = "LabID")
 
+# separates beluga samples into stranded and harvested
+metadata <- metadata %>%
+  dplyr::mutate(
+    Predator = dplyr::case_when(
+      Predator == "beluga whale" & Location == "Cook Inlet" ~
+        "beluga whale - stranded",
+      Predator == "beluga whale" ~
+        "beluga whale - harvested",
+      TRUE ~ as.character(Predator)))
+
 # ------------------------------------------------------------------------------
 # Aitchison Distances
 # ------------------------------------------------------------------------------
@@ -109,10 +119,6 @@ permanova_aitch_host <- adonis2(robust_aitch_dist ~ Predator,
                                 permutations = 999)
 
 print(permanova_aitch_host) # p-value = 0.04 
-
-metadata <- data.frame(sample_data(ps.12s.merged)) %>%
-  dplyr::filter(LabID %in% labels(robust_aitch_dist)) %>%
-  dplyr::arrange(match(LabID, labels(robust_aitch_dist)))
 
 stopifnot(
   identical(metadata$LabID, labels(robust_aitch_dist))
@@ -335,10 +341,10 @@ vegan::permutest(disp, permutations = 9999) # p-value = 0.1382
 
 # Host palette: retains your established ggplot default host colors
 host_colors <- c(
-  "bearded seal" = "#F8766D",
-  "beluga whale" = "#00BA38",
-  "ringed seal" = "#619CFF"
-)
+  "bearded seal" = "#74C476",
+  "beluga whale - stranded"  = "#006769",
+  "beluga whale - harvested"        = "#00b9bc",
+  "ringed seal"  = "#542788")
 
 # ------------------------------------------------------------------------------
 # FUNCTION: CREATE PCoA SCORES FROM A DISTANCE MATRIX
@@ -468,7 +474,7 @@ plot_pcoa <- function(
     ) +
     theme_classic() +
     theme(
-      legend.position = "bottom",
+      legend.position = "none",
       panel.grid = element_blank()
     )
 }
@@ -486,7 +492,7 @@ metadata_host_pcoa <- metadata %>%
     LabID = as.character(LabID),
     Predator = factor(
       Predator,
-      levels = c("bearded seal", "beluga whale", "ringed seal")
+      levels = c("bearded seal", "beluga whale - harvested", "beluga whale - stranded", "ringed seal")
     )
   ) %>%
   dplyr::arrange(match(LabID, labels(robust_aitch_dist)))
@@ -509,9 +515,8 @@ p_pcoa_host <- plot_pcoa(
   grouping_var = Predator,
   colors = host_colors,
   legend_title = "Host",
-  title = "Robust Aitchison PCoA by host",
-  subtitle = "PERMANOVA: R² = 0.0503, p = 0.04"
-)
+  title = "Inter-sample fish diet similarity by host")
+  # subtitle = "PERMANOVA: R² = 0.06522, p =  0.065")
 
 p_pcoa_host
 
@@ -521,8 +526,7 @@ host_centroids <- pcoa_host$data %>%
   dplyr::summarise(
     PCoA1 = mean(PCoA1),
     PCoA2 = mean(PCoA2),
-    .groups = "drop"
-  )
+    .groups = "drop")
 
 p_pcoa_host <- p_pcoa_host +
   geom_point(
@@ -536,19 +540,24 @@ p_pcoa_host <- p_pcoa_host +
     shape = 23,
     colour = "black",
     stroke = 0.9,
-    size = 5
-  )
+    size = 5)
 
-p_pcoa_host
+p_pcoa_host <- p_pcoa_host&
+  theme(
+    text = element_text(size = 26),
+    axis.title = element_text(size = 26),
+    axis.text = element_text(size = 24),
+    plot.title = element_text(size = 26),
+    legend.title = element_text(size = 24),
+    legend.text = element_text(size = 24))
 
 ggsave(
-  "Deliverables/12s/betadiv/AITCH_12s_PCoA.png",
+  "Deliverables/12s/betadiv/AITCH_12s_PCoA-belugas_separated.png",
   plot = p_pcoa_host,
-  width = 20,
-  height = 24,
+  width = 10,
+  height = 8,
   units = "in",
-  dpi = 300
-)
+  dpi = 300)
 
 # ==============================================================================
 # END PCoA SECTION

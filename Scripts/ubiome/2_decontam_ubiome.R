@@ -13,7 +13,7 @@ library(Biostrings)
 library(openxlsx)
 
 # Loads in data
-load("./Scripts/ubiome/rdata/rownames-match_ubiome.RData")
+load("./Scripts/ubiome/rdata/rownames-match_ubiome-batched.RData")
 labdf <- read.csv("./metadata/ADFG_dDNA_labwork_metadata.csv")
 
 # ------------------------------------------------------------------------------------
@@ -47,8 +47,7 @@ identical(taxa_names(ps.raw), names(seqs))
 asv_sequence_table <- data.frame(
   ASV = taxa_names(ps.raw),
   Sequence = as.character(seqs),
-  row.names = NULL
-)
+  row.names = NULL)
 
 # adds taxonomy to the asv_sequence table
 taxams <- taxam %>%
@@ -66,15 +65,12 @@ otu.abs.asvs.in.negs <- rownames_to_column(otu.abs.asvs.in.negs, var = "Sample")
 otu.abs.negs <- otu.abs.negs[, colSums(otu.abs.negs > 0) > 0] # filters out all 0 ASVs across negs
 
 # saves as a multi-column xlsx
-write.xlsx(
-  list(
+write.xlsx(list(
     otu.abs = otu.abs,
     otu.abs.negs = otu.abs.negs,
     otu.abs.asvs.in.negs = otu.abs.asvs.in.negs,
-    asv_sequence_table = asv_sequence_table
-  ), rownames = TRUE,
-  file = "./Deliverables/ubiome/contam_otu_absolute_data.xlsx"
-)
+    asv_sequence_table = asv_sequence_table), rownames = TRUE,
+  file = "./Deliverables/ubiome/contam_otu_absolute_data.xlsx")
 
 # ------------------------------------------------------------------------------
 # Pulls out just the contaminated samples
@@ -85,15 +81,13 @@ write.xlsx(
 samdf_contaminated <- samdf %>%
   filter(
     grepl("neg",  rownames(.), ignore.case = TRUE) |
-      grepl("5", Shipment, ignore.case = TRUE)
-  )
+      grepl("5", Shipment, ignore.case = TRUE))
 
 # labdf for negs and shipment 5
 labdf_contaminated <- labdf %>%
   filter(
   grepl("neg",  LabID, ignore.case = TRUE) |
-    grepl("5", Shipment, ignore.case = TRUE)
-)
+    grepl("5", Shipment, ignore.case = TRUE))
 
 # makes lab id the rownames
 rownames(labdf_contaminated) <- labdf_contaminated$LabID
@@ -103,13 +97,9 @@ contaminated_samps <- rownames(samdf_contaminated)
 
 # Subset labdf_contaminated to matching rows
 labdf_contaminated <- labdf_contaminated[
-  rownames(labdf_contaminated) %in% contaminated_samps,
-  ,
-  drop = FALSE
-]
+  rownames(labdf_contaminated) %in% contaminated_samps,,drop = FALSE]
 
 # subset a phyloseq object to those samples
-
 ps.contaminated <- prune_samples(contaminated_samps, ps.raw)
 
 # ### shorten ASV seq names, store sequences as reference
@@ -124,11 +114,12 @@ phyloseq::nsamples(ps.contaminated)
 ps.contaminated.glom = tax_glom(ps.contaminated, "Genus", NArm = FALSE)
 
 ## Transforms NaN (0/0) to 0
-ps.contaminated.prop <- transform_sample_counts(ps.contaminated.glom, function(x) {
+ps.contaminated.prop <- transform_sample_counts(ps.contaminated.glom, function(x) 
+  {
   x_rel <- x / sum(x)
   x_rel[is.nan(x_rel)] <- 0
   return(x_rel)
-})
+  })
 
 # PLOTS ------------------------------------------------------------------------
 # Plots with WADE IDs
@@ -150,7 +141,7 @@ rel.plot
 # TABLES -----------------------------------------------------------------------
 # CREATES ABSOLUTE SAMPLES X SPECIES TABLE 
 otu.abs <- as.data.frame(otu_table(ps.contaminated))
-colnames(otu.abs) <- as.data.frame(tax_table(ps.contaminated))$Family
+colnames(otu.abs) <- as.data.frame(tax_table(ps.contaminated))$Genus
 
 # Checks for differences = WADE-003-178
 setdiff(rownames(samdf_contaminated), rownames(otu.abs))
@@ -164,7 +155,7 @@ otu.abs <- otu.abs[, c(ncol(otu.abs), 1:(ncol(otu.abs)-1))]
 
 # CREATES RELATIVE SAMPLES X SPECIES TABLE
 otu.prop <- as.data.frame(otu_table(ps.contaminated.prop))
-colnames(otu.prop) <- as.data.frame(tax_table(ps.contaminated.prop))$Family
+colnames(otu.prop) <- as.data.frame(tax_table(ps.contaminated.prop))$Genus
 
 ## Adds ADFG Sample ID as a column (do NOT set as row names if not unique)
 otu.prop$Specimen.ID <- samdf_contaminated$Specimen.ID
@@ -205,7 +196,8 @@ all.ASVs <- read.csv("./Deliverables/ubiome/ubiome_absolute_speciesxsamples-NEGS
 otu_mat <- as.matrix(otu_table(ps.contaminated))
 
 # Ensure taxa are rows
-if (!taxa_are_rows(ps.contaminated)) {
+if (!taxa_are_rows(ps.contaminated)) 
+  {
   otu_mat <- t(otu_mat)
 }
 
@@ -237,13 +229,12 @@ otu_decon_tab <- t(otu_decon_tab)
 ps.decon <- phyloseq(
   otu_decon_tab,
   sample_data(ps.contaminated),
-  tax_table(ps.contaminated)
-)
+  tax_table(ps.contaminated))
 
 # checks table
 # CREATES ABSOLUTE SAMPLES X SPECIES TABLE 
 otu.abs.decon <- as.data.frame(otu_table(ps.decon))
-colnames(otu.abs.decon) <- as.data.frame(tax_table(ps.decon))$Family
+colnames(otu.abs.decon) <- as.data.frame(tax_table(ps.decon))$Genus
 
 # Checks for differences = WADE-003-178
 setdiff(rownames(samdf_contaminated), rownames(otu.abs.decon))
@@ -269,8 +260,7 @@ contam_prev <- isContaminant(
   ps_for_decontam,
   method = "prevalence",
   neg    = "is_neg",
-  threshold = 0.1
-)
+  threshold = 0.1)
 
 # sanity checks
 table(contam_prev$contaminant)   # 2344 FALSE, 53 TRUE
@@ -283,8 +273,7 @@ contam_asvs <- rownames(contam_prev)[contam_prev$contaminant]
 # prunes contaminated ASVs from ps object and creates new ps
 ps.decontam <- prune_taxa(
   !taxa_names(ps_for_decontam) %in% contam_asvs,
-  ps_for_decontam
-)
+  ps_for_decontam)
 
 # sanity checks
 phyloseq::ntaxa(ps_for_decontam)  # 2397
@@ -293,7 +282,7 @@ phyloseq::ntaxa(ps.decontam)      # should be 2397 - 53 = 2344
 # checks table
 # CREATES ABSOLUTE SAMPLES X SPECIES TABLE 
 otu.abs.decontam <- as.data.frame(otu_table(ps.decontam))
-colnames(otu.abs.decontam) <- as.data.frame(tax_table(ps.decontam))$Family
+colnames(otu.abs.decontam) <- as.data.frame(tax_table(ps.decontam))$Genus
 
 # Checks for differences = WADE-003-178
 setdiff(rownames(samdf_contaminated), rownames(otu.abs.decontam))
@@ -310,16 +299,14 @@ otu.abs.decontam <- otu.abs.decontam[, c(ncol(otu.abs.decontam), 1:(ncol(otu.abs
 
 # Add DNA conc as a numeric column in sample_data
 sample_data(ps_for_decontam)$Final_quant_ubiome <- labdf_contaminated$Final_quant_ubiome[
-  match(sample_names(ps_for_decontam), rownames(labdf_contaminated))
-]
+  match(sample_names(ps_for_decontam), rownames(labdf_contaminated))]
 
 # Run decontam on the phyloseq object (frequency method)
 contam_freq <- isContaminant(
   ps_for_decontam,
   method = "frequency",
   conc   = "Final_quant_ubiome",
-  threshold = 0.1
-)
+  threshold = 0.1)
 
 table(contam_freq$contaminant)
 
@@ -330,19 +317,15 @@ contam_asvs_combined <- rownames(contam_prev)[combined_contam]
 
 ps.decontam_freandprev <- prune_taxa(
   !taxa_names(ps_for_decontam) %in% contam_asvs_combined,
-  ps_for_decontam
-)
+  ps_for_decontam)
 
 test <- as.data.frame(combined_contam)
-
-
-# DEALS WITH CONTAMINATION USING R PACKAGE 3 -----------------------------------
 
 # STATS TO COMPARE -------------------------------------------------------------
 
 # Extract matrices with samples as rows
 otu.manual   <- as(otu_table(ps.decon), "matrix")
-otu.decontam <- as(otu_table(ps.decontam), "matrix")
+otu.decontam <- as(otu_table(ps.decontam), "matrix") #prevalence method
 otu.contam   <- as(otu_table(ps.contaminated), "matrix")
 otu.combined <- as(otu_table(ps.decontam_freandprev), "matrix")
 
@@ -351,8 +334,7 @@ common_samps <- Reduce(intersect, list(
   rownames(otu.manual),
   rownames(otu.decontam),
   rownames(otu.contam), 
-  rownames(otu.combined)
-))
+  rownames(otu.combined)))
 
 otu.manual   <- otu.manual[common_samps, , drop = FALSE]
 otu.decontam <- otu.decontam[common_samps, , drop = FALSE]
@@ -367,18 +349,15 @@ common_taxa <- union(common_taxa, colnames(otu.combined))
 # Helper to expand a matrix to the full set of taxa
 expand_to_common_taxa <- function(mat, common_taxa) {
   # Create an all-zero matrix with common_taxa columns
-  expanded <- matrix(
-    0,
+  expanded <- matrix(0,
     nrow = nrow(mat),
     ncol = length(common_taxa),
-    dimnames = list(rownames(mat), common_taxa)
-  )
+    dimnames = list(rownames(mat), common_taxa))
   # Find taxa present in this matrix
   present_taxa <- intersect(common_taxa, colnames(mat))
   # Copy over the counts for those taxa
   expanded[ , present_taxa] <- mat[ , present_taxa, drop = FALSE]
-  expanded
-}
+  expanded}
 
 otu.manual   <- expand_to_common_taxa(otu.manual, common_taxa)
 otu.decontam <- expand_to_common_taxa(otu.decontam, common_taxa)
@@ -420,6 +399,7 @@ ggplot(stacked, aes(x = method, y = Shannon)) +
   
 
 kruskal.test(Shannon ~ method, data = stacked)
+
 ## BETA DIVERSITY ------------------------------------------------------------------------
 
 robust_dist_methods <- vegdist(abund, method = "robust.aitchison")
@@ -427,30 +407,27 @@ robust_dist_methods <- vegdist(abund, method = "robust.aitchison")
 permanova_methods <- adonis2(
   robust_dist_methods ~ method,
   data = stacked,
-  permutations = 999
-)
+  permutations = 999)
 
 permanova_methods
 
-library(vegan)
-library(ggplot2)
-
-# If you haven't already filtered out empty rows:
+# Double checking that empty rows are filtered out
 non_empty <- rowSums(abund) > 0
 abund_clean <- abund[non_empty, , drop = FALSE]
 stacked_clean <- stacked[non_empty, ]
 
 robust_dist_methods <- vegdist(abund_clean, method = "robust.aitchison")
 
-# Classical multidimensional scaling (PCoA)
+# PCoA
+## used Perplexity AI for this, so be extra cautious to double check
+
 ord <- cmdscale(robust_dist_methods, k = 2, eig = TRUE)
 
 ord_df <- data.frame(
   MDS1   = ord$points[, 1],
   MDS2   = ord$points[, 2],
   method = stacked_clean$method,
-  Sample = stacked_clean$Sample
-)
+  Sample = stacked_clean$Sample)
 
 table(ord_df$method)
 
@@ -460,8 +437,7 @@ ggplot(ord_df, aes(MDS1, MDS2, color = method)) +
   labs(x = "PCoA1", y = "PCoA2", title = "Robust Aitchison PCoA by decontamination method")
 
 ggplot(ord_df, aes(MDS1, MDS2, color = method, group = Sample)) +
-  geom_point(alpha = 0.9
-  )+
+  geom_point(alpha = 0.9)+
   geom_path(alpha = 0.3) +
   theme_minimal() +
   labs(x = "PCoA1", y = "PCoA2", title = "Sample trajectories across methods")
@@ -476,11 +452,10 @@ ggplot(ord_df, aes(MDS1, MDS2, color = method, group = Sample)) +
   labs(x = "PCoA1", y = "PCoA2", title = "Sample trajectories across methods")
 
 
-
-# SAVES THE DESIRED PHYLOSEQ OBJ (BEST DECONTAMINATION STRATEGY)
+# SAVES THE DESIRED PHYLOSEQ OBJ USING THE "BEST" DECONTAMINATION STRATEGY
 
 # merges with ps.raw (after removing shipment 5 samples from ps.raw)
 ps.raw_no5 <- subset_samples(ps.raw, Shipment != 5)
 ps.decontaminated <- merge_phyloseq(ps.raw_no5, ps.decontam_freandprev)
 
-save(ps.decontaminated, file = "./Scripts/12s/rdata/ps.decontaminated.RData")
+save(ps.decontaminated, file = "./Scripts/12s/rdata/ps.decontaminated-batched.RData")

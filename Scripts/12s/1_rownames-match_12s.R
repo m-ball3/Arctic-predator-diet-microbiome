@@ -9,6 +9,7 @@ library(dplyr)
 library(tibble)
 library(stringr)
 library(lubridate)
+library(phyloseq)
 
 # Loads in dada2 output
 load("DADA2/DADA2 Outputs/WADE003-arcticpred_dada2_QAQC_12S_output-batched.wBLASt.Rdata")
@@ -72,7 +73,7 @@ lost_from_samdf <- setdiff(rownames(samdf), rownames(samdff))
 lost_from_seqtab <- setdiff(rownames(seqtab.nochim), rownames(seqtab.nochimm))
 
 
-lost_from_samdf
+lost_from_samdf # should be shipment 1 and anything that did not get sequenced
 lost_from_seqtab #nothing lost in seqtab
 
 samdf <- samdff
